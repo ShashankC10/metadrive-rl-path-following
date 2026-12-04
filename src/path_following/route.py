@@ -30,7 +30,7 @@ def resample_polyline(points: np.ndarray, spacing: float) -> np.ndarray:
 
 
 class Route:
-    """Ordered centerline with monotone, windowed nearest-segment projection."""
+    """Ordered centerline with windowed nearest-segment projection (window may step slightly backward)."""
 
     def __init__(self, points: np.ndarray, spacing: float = 1.0):
         self.points = resample_polyline(points, spacing)

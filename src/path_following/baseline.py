@@ -1,7 +1,7 @@
 """Pure-pursuit steering + proportional speed control.
 
-Uses exactly the information in the PPO observation (ego-frame lookahead points, speed)
-and the same action space, vehicle and termination rules.
+Uses the same simulator state source (raw speed and ego-frame lookahead points, unnormalized;
+no lateral/heading error or previous action) and the same action space, vehicle and termination rules.
 """
 from __future__ import annotations
 

@@ -15,8 +15,8 @@
 \title{\Large\textbf{Learning to Follow a Reference Route in MetaDrive with PPO:\\
 Comparison with Pure Pursuit and Zero-Shot Transfer to nuScenes/nuPlan}}
 \author{%
-Shri Gaddad (UIN \todo{UIN})\\ Shashank Chandavarkar (UIN \todo{UIN})\\[2pt]
-\small \todo{MSc: add ``requested for consideration for Graduate Course Project Evaluation'' if applicable}\\[2pt]
+Shri Gaddad (UIN 134004163)\\ Shashank Chandavarkar (UIN 437005775)\\
+{\small Shashank Chandavarkar: requested for consideration for Graduate Course Project Evaluation}\\[2pt]
 \small CSCE 642 Deep Reinforcement Learning, Texas A\&M University\\[2pt]
 \small Code: \url{https://github.com/ShashankC10/metadrive-rl-path-following}\\
 \small Video (5 min, unlisted): \todo{YouTube URL}}
@@ -26,11 +26,11 @@ Shri Gaddad (UIN \todo{UIN})\\ Shashank Chandavarkar (UIN \todo{UIN})\\[2pt]
 \maketitle
 
 \begin{abstract}
-We train a Proximal Policy Optimization (PPO) agent to follow a reference route in the MetaDrive simulator using continuous steering and throttle/brake actions and a 25-value numerical observation, and compare it with a tuned pure-pursuit steering controller with proportional speed control that sees the same observation and acts through the same action space.
+We train a Proximal Policy Optimization (PPO) agent to follow a reference route in the MetaDrive simulator using continuous steering and throttle/brake actions and a 25-value numerical observation, and compare it with a tuned pure-pursuit steering controller with proportional speed control that uses the same simulator state, route and action space.
 On 50 held-out procedurally generated roads, all three PPO seeds and the baseline complete every route; PPO tracks the route with lower mean absolute lateral error ($0.035$--$0.060$\,m vs.\ $0.083$\,m) and drives faster ($9.7$ vs.\ $7.8$\,m/s), although the speed difference is partly a consequence of our reward and baseline settings rather than a controller property.
-An ablation that removes the long lookahead and keeps only one route point does not hurt, so on this task we cannot show that lookahead is needed.
+An ablation that removes the long lookahead and keeps only one route point reaches lower mean lateral error with one observed failure (test success 49/50, 50/50, 50/50 over three seeds), so on this task we cannot show that lookahead is needed.
 Without any retraining, the frozen policies also complete all 7 valid nuScenes-mini scenes and all 1,788 valid nuPlan-mini scenarios, converted with ScenarioNet and driven along the logged ego path.
-Because every controller saturates at 100\% completion, the task is too easy to separate controllers on success; we discuss this and other limitations, including that the transfer scenarios are not independent samples.
+Because the baseline and the three full PPO policies all complete 100\% of routes, the task is too easy to separate controllers on success; we discuss this and other limitations, including that the transfer scenarios are not independent samples.
 \end{abstract}
 
 %=====================================================================
@@ -40,7 +40,7 @@ Classical controllers such as pure pursuit~\cite{coulter1992,snider2009} solve t
 Reinforcement learning (RL) can in principle learn such a controller from a reward, and it is natural to ask whether a policy learned on simple generated roads is competitive with a tuned classical controller and whether it transfers to road geometry it has never seen.
 
 This project is a \emph{practice} project: we implement RL in a domain we chose (driving in MetaDrive~\cite{li2022metadrive}) rather than modifying an RL algorithm.
-We make the problem deliberately narrow so that the experiment can be analysed carefully: one ego vehicle, no other traffic or traffic lights, no camera input, and a fixed reference route.
+We make the problem deliberately narrow so that the experiment can be analyzed carefully: one ego vehicle, no other traffic or traffic lights, no camera input, and a fixed reference route.
 Our questions are:
 \begin{enumerate}
 \item Can PPO learn to follow generated routes with continuous control, and how does it compare with a fairly tuned pure-pursuit baseline on held-out roads?
@@ -50,7 +50,7 @@ Our questions are:
 The transfer experiments are transfer between \emph{simulated scenario sources} (real-world road maps and logged ego paths replayed inside MetaDrive); we make no claim about real-world deployment.
 
 \paragraph{Contributions.}
-(i) A reproducible route-following task with tested route geometry, a documented reward, and a shared observation for PPO and the baseline; (ii) an evaluation protocol with disjoint train/validation/test layouts, frozen weights, validation-only checkpoint selection, and confidence intervals; (iii) a pipeline that evaluates frozen policies on validated ScenarioNet scenarios at scale (1,788 nuPlan scenarios on a laptop); and (iv) an honest account of what the results do and do not show.
+(i) A reproducible route-following task with tested route geometry, a documented reward, and a common simulator state source, route and action space for PPO and the baseline; (ii) an evaluation protocol with disjoint train/validation/test layouts, frozen weights, validation-only checkpoint selection, and confidence intervals; (iii) a pipeline that evaluates frozen policies on validated ScenarioNet scenarios at scale (1,788 nuPlan scenarios on a laptop); and (iv) an honest account of what the results do and do not show.
 
 %=====================================================================
 \section{Related Work}
@@ -58,10 +58,10 @@ The transfer experiments are transfer between \emph{simulated scenario sources} 
 PPO~\cite{schulman2017ppo} is a clipped-surrogate policy-gradient method that is stable across a wide range of continuous-control tasks; we use it with generalized advantage estimation~\cite{schulman2016gae} as implemented in Stable-Baselines3~\cite{raffin2021sb3} on PyTorch~\cite{paszke2019pytorch} with the Gymnasium interface~\cite{towers2024gymnasium}. We use PPO as is; our work is about the task design and evaluation, not about the algorithm.
 
 \textbf{Simulators and driving RL.}
-MetaDrive~\cite{li2022metadrive} composes procedurally generated road blocks (straights, curves, intersections, roundabouts) and exposes vehicle dynamics suitable for RL; we use its generator for training and its \texttt{ScenarioEnv} for replaying converted logs. CARLA~\cite{dosovitskiy2017carla} is a higher-fidelity urban simulator, and Kendall et al.~\cite{kendall2019day} showed that a car can learn lane following from a camera with deep RL in a few episodes of real driving. Surveys~\cite{kiran2022survey} cover the wider landscape. Unlike these works, which concentrate on perception or on interaction with traffic, we isolate the control problem: the route and the vehicle state are given, so differences between controllers come from the control law alone.
+MetaDrive~\cite{li2022metadrive} composes procedurally generated road blocks (straights, curves, intersections, roundabouts) and exposes vehicle dynamics suitable for RL; we use its generator for training and its \texttt{ScenarioEnv} for replaying converted logs. CARLA~\cite{dosovitskiy2017carla} is a higher-fidelity urban simulator, and Kendall et al.~\cite{kendall2019day} showed that deep RL can learn lane following from a monocular camera on a real vehicle. Surveys~\cite{kiran2022survey} cover the wider landscape. Unlike these works, which concentrate on perception or on interaction with traffic, we isolate the control problem: the route and the vehicle state are given, so differences between controllers come from the control law alone.
 
 \textbf{Classical path tracking.}
-Pure pursuit~\cite{coulter1992} steers toward a point a fixed or speed-dependent distance ahead on the path and is, with geometric and model-based alternatives, a standard component of tracking stacks~\cite{snider2009,paden2016survey}. It is our baseline because it needs the same information that our policy observes (preview points in the vehicle frame) and has a small number of tunable parameters.
+Pure pursuit~\cite{coulter1992} steers toward a point a fixed or speed-dependent distance ahead on the path and is, with geometric and model-based alternatives, a standard component of tracking stacks~\cite{snider2009,paden2016survey}. It is our baseline because it needs only information that our policy also observes (speed and preview points in the vehicle frame) and has a small number of tunable parameters.
 
 \textbf{Reward design.}
 Shaped rewards can change the optimal policy unless they have the potential-based form~\cite{ng1999shaping}; our progress, lateral and heading terms are not potential-based, so we treat the reward as a design choice that we evaluate empirically (Sections~\ref{sec:reward} and \ref{sec:discussion}), and we report the failures that led us to change it.
@@ -81,12 +81,11 @@ Each steering and throttle command changes the vehicle's position, heading and s
 We model it as a Markov decision process observed through a fixed-size feature vector.
 
 \textbf{State and observation.}
-A route is an ordered centreline polyline. At each step the simulator state is projected onto the route to obtain progress $s$, signed lateral error $e_y$ (positive to the left of the route direction), and wrapped heading error $e_\psi$. The observation $o_t\in[-1,1]^{25}$ is
+A route is an ordered centerline polyline. At each step the simulator state is projected onto the route to obtain progress $s$, signed lateral error $e_y$ (positive to the left of the route direction), and wrapped heading error $e_\psi$. The observation $o_t\in[-1,1]^{25}$ is
 \begin{align*}
 o_t={}&\big[\tfrac{v}{12},\ \tfrac{e_y}{3},\ \tfrac{e_\psi}{\pi},\ a^{\text{steer}}_{t-1},\ a^{\text{thr}}_{t-1},\\
 &\ \tfrac{x_1}{33},\tfrac{y_1}{8},\dots,\tfrac{x_{10}}{33},\tfrac{y_{10}}{8}\big]
 \end{align*}
-
 where $(x_k,y_k)$, $k=1,\dots,10$, are route points $3,6,\dots,30$\,m ahead of the current progress expressed in the vehicle frame, and values are clipped to $[-1,1]$. All scaling constants are fixed, so there are no learned normalization statistics to freeze. The observation uses privileged simulator state; there is no perception.
 
 \textbf{Action.}
@@ -105,24 +104,24 @@ r_t ={}& 0.1\,\Delta s_t - 0.03\min(|e_y|,2.5)\\
 &- 0.02\,\tfrac{|e_\psi|}{\pi/2} - 0.005\\
 &- 0.05\max(0,v-10) - 0.01\,|\Delta a^{\text{steer}}_t|,
 \end{align*}
-where $\Delta s_t$ (metres) is clipped to $[-0.5,1.5]$ so that jumps in the projection cannot be exploited, plus a terminal reward of $+10$ for success and $-10$ for off-road, crash or stall. The terms reward progress, penalize tracking error, heading error, time, speeds above $10$\,m/s, and steering changes.
+where $\Delta s_t$ (meters) is clipped to $[-0.5,1.5]$ so that jumps in the projection cannot be exploited, plus a terminal reward of $+10$ for success and $-10$ for off-road, crash or stall. The terms reward progress, penalize tracking error, heading error, time, speeds above $10$\,m/s, and steering changes.
 
 %=====================================================================
 \section{Methods}
 \subsection{Route geometry}
-The reference route is resampled to $1$\,m spacing. Projection uses a monotone, windowed nearest-segment search (from $5$ segments behind to $60$ ahead of the previous segment), so progress cannot jump backward or onto a nearby parallel segment of a looping route. Heading error is wrapped to $[-\pi,\pi)$, and lookahead points are interpolated along the route and rotated into the vehicle frame. This geometry is simulator-independent and covered by unit tests (lateral-error sign, angle wrap-around, progress, endpoint padding; 19 tests in total including simulator lifecycle checks).
+The reference route is resampled to $1$\,m spacing. Projection uses a windowed nearest-segment search around the previous segment (from $5$ segments behind to $60$ ahead), which prevents jumps onto distant parallel or looping parts of the route. It is not strictly monotone: because the window extends backward, the projected progress can decrease slightly, and the per-step progress increment in the reward is clipped at $-0.5$\,m rather than at zero. Heading error is wrapped to $[-\pi,\pi)$, and lookahead points are interpolated along the route and rotated into the vehicle frame. This geometry is simulator-independent and covered by unit tests (lateral-error sign, angle wrap-around, progress, endpoint padding; 19 tests in total including simulator lifecycle checks).
 
 \subsection{Generated roads}
-Roads are four-block MetaDrive maps drawn from curves ($0.4$), straights ($0.1$), four-way intersections ($0.2$), T-intersections ($0.2$) and roundabouts ($0.1$). Ramp blocks are excluded because the starting lane can end inside a ramp, which makes a fixed start-lane route invalid. The reference route is the centreline of the sequence of lanes that MetaDrive's navigation assigns to the ego vehicle's lane. A candidate layout is kept only if its route is continuous (no gap above $1.5$\,m) and the baseline does not leave the road in the first ten steps; duplicate routes (by a hash of the polyline) are removed. Seeds are disjoint per split: \textbf{100 train, 20 validation, 50 test} layouts.
+Roads are four-block MetaDrive maps drawn from curves ($0.4$), straights ($0.1$), four-way intersections ($0.2$), T-intersections ($0.2$) and roundabouts ($0.1$). Ramp blocks are excluded because the starting lane can end inside a ramp, which makes a fixed start-lane route invalid. The reference route is the centerline of the sequence of lanes that MetaDrive's navigation assigns to the ego vehicle's lane. A candidate layout is kept only if its route is continuous (no gap above $1.5$\,m) and the baseline does not leave the road in the first ten steps; duplicate routes (by a hash of the polyline) are removed. Seeds are disjoint per split: \textbf{100 train, 20 validation, 50 test} layouts.
 
-\subsection{PPO}
+\subsection{PPO}\label{sec:ppo}
 We use Stable-Baselines3 PPO with a two-layer MLP policy and value network ($2\times128$ units, tanh), 8 parallel simulator workers, 512 steps per worker per update, minibatch $512$, $10$ epochs, learning rate $3\times10^{-4}$, $\gamma=0.99$, GAE $\lambda=0.95$, clip $0.2$, no entropy bonus, and $2\times10^6$ environment steps ($\approx$10 minutes per run on an Apple M3 Pro, CPU only). The initial log standard deviation is $-1$ rather than the default $0$ (see Section~\ref{sec:params}). Every $10^5$ steps the policy is evaluated on the 20 validation layouts, and the checkpoint with the highest validation score $\text{succ}+0.1\,\text{prog}-0.05\,\overline{|e_y|}$ is kept. Training uses 3 seeds.
 
 \subsection{Pure-pursuit baseline}
-The baseline reads the same preview points and speed as PPO, so it uses exactly the same information. It interpolates a target point at distance $\ell_d=\mathrm{clip}(\ell_0+k_\ell v,\,4,\,20)$ and steers with $\delta=\arctan\!\big(2L\sin\alpha/\ell_d\big)$, where $\alpha$ is the bearing to the target point and $L=2.47$\,m the wheelbase; $\delta$ is divided by the maximum steering angle ($40^\circ$) to obtain the action. Speed uses a proportional controller $a=\mathrm{clip}(k_p(v_{\text{ref}}-v),-1,1)$ with $v_{\text{ref}}=8$\,m/s on straights and $v_{\text{ref}}=\mathrm{clip}\big(\sqrt{a_{\text{lat}}/\kappa},\,3,\,8\big)$ in curves, where $\kappa$ is the curvature implied by two preview points.
+The baseline uses the same simulator state source, route and action space as PPO, but not the same input vector: it reads the raw (unnormalized) speed and ego-frame preview points, whereas PPO receives normalized and clipped values plus lateral error, heading error and its previous action. It interpolates a target point at distance $\ell_d=\mathrm{clip}(\ell_0+k_\ell v,\,4,\,20)$ and steers with $\delta=\arctan\!\big(2L\sin\alpha/\ell_d\big)$, where $\alpha$ is the bearing to the target point and $L=2.47$\,m the wheelbase; $\delta$ is divided by the maximum steering angle ($40^\circ$) to obtain the action. Speed uses a proportional controller $a=\mathrm{clip}(k_p(v_{\text{ref}}-v),-1,1)$ with $v_{\text{ref}}=8$\,m/s on straights and $v_{\text{ref}}=\mathrm{clip}\big(\sqrt{a_{\text{lat}}/\kappa},\,3,\,8\big)$ in curves, where $\kappa$ is the curvature implied by two preview points.
 
 \subsection{Ablation}
-The ablation keeps everything the same but gives the policy only the first route point ($3$\,m ahead) instead of ten (a 7-value observation), trained with 3 seeds.
+The ablation keeps everything else the same but gives the policy only the first route point ($3$\,m ahead) instead of ten, a 7-value observation with 18 fewer inputs. The forward-coordinate divisor is tied to the number of lookahead points, so it changes from $33$\,m to $6$\,m for the ablation; the ablation therefore differs in input scaling as well as in preview length. It is trained with 3 seeds.
 
 \subsection{Transfer scenarios}
 ScenarioNet converts nuScenes-mini (10 scenes) and nuPlan v1.1 mini (64 logs, 2,647 scenarios). The reference route is the logged ego trajectory (subsampled to $\ge0.5$\,m steps, with backward pose jitter removed), and the vehicle is spawned at the logged pose, heading and speed. Traffic and lights are disabled. A scenario is \emph{valid} if its route is at least $40$\,m long, at least $95\%$ of route points are within $2$\,m of a mapped lane, there is no heading jump above $0.5$\,rad between $1$\,m segments, and it is not a duplicate. Policies are evaluated with frozen weights and no tuning on these scenes.
@@ -147,7 +146,7 @@ Table~\ref{tab:test} and Figure~\ref{fig:comparison} summarize the 50 test layou
 \small
 \caption{Held-out test layouts (50). Success is Wilson 95\% CI; lateral values are means over layouts with bootstrap 95\% CIs. ``PPO-1pt'' is the no-lookahead ablation.}
 \label{tab:test}
-\begin{tabular}{lcccccc}
+\begin{tabular}{lccccc}
 \toprule
 Controller & Success \% [CI] & Mean $|e_y|$ (m) & RMS $e_y$ (m) & Speed (m/s) & Time (s) \\
 \midrule
@@ -173,12 +172,12 @@ PPO-1pt seed 2 & 100 [92.9, 100] & 0.018 [0.017, 0.020] & 0.029 [0.026, 0.032] &
 
 \textbf{Tracking.} All three PPO seeds have lower mean absolute lateral error than pure pursuit, and their intervals do not overlap with the baseline's ($0.035$--$0.060$ vs.\ $0.083$\,m). The advantage is not uniform across metrics or seeds, however: seed 2's RMS lateral error ($0.134$\,m) equals the baseline's ($0.133$\,m), and seeds differ from each other by almost a factor of two ($0.035$ to $0.060$\,m), which is larger than the within-seed layout uncertainty. With three seeds we cannot estimate the seed-to-seed spread reliably.
 
-\textbf{Speed.} PPO averages $9.7$\,m/s against $7.8$\,m/s and finishes about 20\% faster. This is not a like-for-like win: the reward penalizes speeds only above $10$\,m/s, while the baseline's target speed is $8$\,m/s. We did not re-tune the baseline for a $10$\,m/s target, so we do not claim PPO is faster ``at equal settings''. Figure~\ref{fig:traj} shows paired trajectories; the tracks are visually indistinguishable at this scale, the difference being the speed colour.
+\textbf{Speed.} PPO averages $9.7$\,m/s against $7.8$\,m/s and finishes about 20\% faster. This is not a like-for-like win: the reward penalizes speeds only above $10$\,m/s, while the baseline's target speed is $8$\,m/s. We did not re-tune the baseline for a $10$\,m/s target, so we do not claim PPO is faster ``at equal settings''. Figure~\ref{fig:traj} shows paired trajectories; the tracks are visually indistinguishable at this scale, the difference being the speed color.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.92\columnwidth]{trajectories.png}
-\caption{Pure pursuit (left) and PPO seed 0 (right) on three test layouts, coloured by speed. Both complete the routes; PPO is faster.}
+\caption{Pure pursuit (left) and PPO seed 0 (right) on three test layouts, colored by speed. Both complete the routes; PPO is faster.}
 \label{fig:traj}
 \end{figure}
 
@@ -189,18 +188,18 @@ PPO-1pt seed 2 & 100 [92.9, 100] & 0.018 [0.017, 0.020] & 0.029 [0.026, 0.032] &
 \caption{Validation success and mean absolute lateral error during training, 3 seeds per variant.}
 \label{fig:curves}
 \end{figure}
-Figure~\ref{fig:curves} shows that all runs reach 100\% validation success within about $0.5\times10^6$ steps and then slowly reduce tracking error. The one-point ablation is not worse: it reaches 98--100\% test success (one off-road failure in 150 episodes, at $48\%$ progress) and has \emph{lower} lateral error ($0.018$--$0.019$\,m) than the ten-point policy. We therefore \textbf{cannot show that lookahead is needed} in this setup. A plausible explanation (not tested) is that at $\le10$\,m/s on these gentle roads, the nearest point together with the heading error carries nearly all the information, and the extra 19 inputs make optimization noisier; roads with sharper curvature or higher speed might change this.
+Figure~\ref{fig:curves} shows that all runs reach 100\% validation success within about $0.5\times10^6$ steps and then slowly reduce tracking error. The one-point ablation is not worse: it reaches 49/50, 50/50 and 50/50 test successes across seeds (the one failure is an off-road event on layout 2021 at $47.8\%$ progress) and has \emph{lower} lateral error ($0.018$--$0.019$\,m) than the ten-point policy. We therefore \textbf{cannot show that lookahead is needed} in this setup. A plausible explanation (not tested) is that at $\le10$\,m/s on these gentle roads, the nearest point together with the heading error carries nearly all the information, and the extra 18 inputs make optimization noisier; roads with sharper curvature or higher speed might change this.
 
 \subsection{Transfer to nuScenes-mini}
-Of 10 scenes, 7 are valid. Three are rejected because the logged ego was waiting at a signal (route lengths $0$, $27$ and $1$\,m); these scenes test waiting and yielding, which our task excludes by design. All controllers complete 7/7 (Table~\ref{tab:transfer}); the Wilson interval for 7/7 is $[0.65,1.00]$, so this is a sanity check and not evidence of equivalence.
+Of 10 scenes, 7 are valid. Three are rejected because the logged ego was waiting at a signal (route lengths $0$, $27$ and $1$\,m); these scenes test waiting and yielding, which our task excludes by design. The baseline and all three PPO seeds complete 7/7 (Table~\ref{tab:transfer}); the Wilson interval for 7/7 is $[0.65,1.00]$, so this is a sanity check and not evidence of equivalence.
 
 \subsection{Transfer to nuPlan-mini}
-All 64 mini logs were converted into 2,647 scenarios; 1,788 are valid (840 stationary or too short, 18 leave the mapped lanes, 1 duplicate). Every controller completes all 1,788 with no off-road, crash, stall or timeout event (Table~\ref{tab:transfer}). By city, mean absolute lateral error for pure pursuit/PPO seed 0 is $0.016/0.016$\,m (Las Vegas), $0.036/0.035$ (Boston), $0.076/0.040$ (Singapore), and $0.088/0.051$ (Pittsburgh).
+All 64 mini logs were converted into 2,647 scenarios; 1,788 are valid (840 stationary or too short, 18 leave the mapped lanes, 1 duplicate). All four controllers (baseline and three PPO seeds) complete all 1,788 with no off-road, crash, stall or timeout event (Table~\ref{tab:transfer}). By city, mean absolute lateral error for pure pursuit/PPO seed 0 is $0.016/0.016$\,m (Las Vegas), $0.036/0.035$ (Boston), $0.076/0.040$ (Singapore), and $0.088/0.051$ (Pittsburgh).
 
 \begin{table}[t]
 \centering
 \small
-\caption{Zero-shot transfer (frozen policies). nuScenes: 7 valid scenes; nuPlan: 1,788 valid scenarios. Mean $|e_y|$ in metres, speed in m/s.}
+\caption{Zero-shot transfer (frozen policies). nuScenes: 7 valid scenes; nuPlan: 1,788 valid scenarios. Mean $|e_y|$ in meters, speed in m/s.}
 \label{tab:transfer}
 \begin{tabular}{lcccc}
 \toprule
@@ -221,56 +220,56 @@ These results show that the policies do not break on real-map geometry and logge
 \section{Discussion}
 \label{sec:discussion}
 \textbf{Strengths.}
-The task is small enough to analyse: the same observation and action space for both controllers, disjoint layouts, frozen evaluation, and uncertainty reported at the layout level. The transfer pipeline processes 1,788 scenarios on a laptop with a validity filter that states why each scenario is excluded.
+The task is small enough to analyze: the same simulator state source, route and action space for both controllers, disjoint layouts, frozen evaluation, and uncertainty reported at the layout level. The transfer pipeline processes 1,788 scenarios on a laptop with a validity filter that states why each scenario is excluded.
 
 \textbf{Weaknesses and what the results do not show.}
 \begin{itemize}
-\item \textbf{Saturation.} Every main controller completes every route, in generated and transferred scenarios. The experiment therefore compares tracking error and speed, not robustness; a harder task (higher speeds, tighter curves, noise, traffic) would be needed to separate controllers on success.
+\item \textbf{Saturation.} The baseline and the three full PPO policies complete every route, in generated and transferred scenarios; the one-point ablation completes 149 of 150 test episodes. The experiment therefore compares tracking error and speed, not robustness; a harder task (higher speeds, tighter curves, noise, traffic) would be needed to separate controllers on success.
 \item \textbf{Unequal speed targets.} PPO is rewarded for up to $10$\,m/s and the baseline targets $8$\,m/s, so the speed gap and part of the completion-time gap reflect these settings. The baseline was tuned over a limited grid and some best values lie on the edge of the grid ($\ell_0=2$, $k_\ell=0.4$, $k_p=0.8$, $a_{\text{lat}}=3.5$), so it may not be at its optimum.
 \item \textbf{Few seeds, single episodes.} Three seeds per variant, one deterministic episode per layout. Seed-to-seed variation (e.g.\ $0.035$--$0.060$\,m) is large relative to the differences we would like to claim.
 \item \textbf{Non-independent transfer data.} The 1,788 nuPlan scenarios are overlapping windows from 64 logs, often on the same streets, and Las Vegas supplies 74\% of them; the effective sample size is much smaller. 32\% of scenarios were excluded, mostly stationary ones that test waiting and yielding.
 \item \textbf{Privileged input, no interaction.} The agent sees exact route-relative state and there is no traffic, so the result says nothing about perception or interactive driving. It is also not a nuPlan benchmark result.
-\item \textbf{Reward not analysed causally.} We did not ablate reward terms, so we do not know which terms matter. The reward is not potential-based~\cite{ng1999shaping}.
+\item \textbf{Reward not analyzed causally.} We did not ablate reward terms, so we do not know which terms matter. The reward is not potential-based~\cite{ng1999shaping}.
 \end{itemize}
 
 \textbf{Why might PPO track better?}
-We did not test this. One hypothesis is that pure pursuit with a speed-dependent lookahead cuts corners by design (it aims at a point several metres ahead), so some lateral error is inherent to the controller, whereas the learned policy is directly rewarded for small lateral error. The mean absolute error also hides the seed-2 case above.
+We did not test this. One hypothesis is that pure pursuit with a speed-dependent lookahead cuts corners by design (it aims at a point several meters ahead), so some lateral error is inherent to the controller, whereas the learned policy is directly rewarded for small lateral error. The mean absolute error also hides the seed-2 case above.
 
 %=====================================================================
 \section{How Parameters Were Chosen}
 \label{sec:params}
 \begin{itemize}
 \item \textbf{Baseline:} grid search over $\ell_0\in\{2,3,4\}$, $k_\ell\in\{0.4,0.8,1.2\}$, $k_p\in\{0.4,0.8\}$, $a_{\text{lat}}\in\{1.5,2.5,3.5\}$ ($54$ configurations), each evaluated on 30 train layouts using the score $100\,\text{succ}-50\,\text{offroad}-5\,\text{RMS}-0.05\,\text{time}$, then confirmed once on the validation layouts. Selected: $\ell_0=2$, $k_\ell=0.4$, $k_p=0.8$, $a_{\text{lat}}=3.5$. The test layouts were not used.
-\item \textbf{PPO hyperparameters:} set once to common values (Section 4.3) and not tuned.
-\item \textbf{Reward weights:} chosen by hand and not swept. We changed the reward and training setup three times after observed failures: (i) PPO first converged to a local optimum where the car stood still, which we fixed with the $-10$ stall penalty and by lowering the initial log standard deviation from $0$ to $-1$ (random initial steering otherwise leaves the road within about 20 steps); (ii) validation-based checkpoint selection first favoured the earliest checkpoint on ties, so we added $-0.05\,\overline{|e_y|}$ to the score and retrained all runs; (iii) the first nuPlan run ran out of memory because MetaDrive caches every scenario by default, so we disabled caching and streamed the scenarios.
+\item \textbf{PPO hyperparameters:} set once to common values (Section~\ref{sec:ppo}) and not tuned.
+\item \textbf{Reward weights:} chosen by hand and not swept. We changed the reward and training setup three times after observed failures: (i) PPO first converged to a local optimum where the car stood still, which we fixed with the $-10$ stall penalty and by lowering the initial log standard deviation from $0$ to $-1$ (random initial steering otherwise leaves the road within about 20 steps); (ii) validation-based checkpoint selection first favored the earliest checkpoint on ties, so we added $-0.05\,\overline{|e_y|}$ to the score and retrained all runs; (iii) the first nuPlan run ran out of memory because MetaDrive caches every scenario by default, so we disabled caching and streamed the scenarios.
 \item \textbf{Observation scales, lookahead (10 points, 3\,m spacing), validity thresholds:} chosen by reasoning about route and vehicle scales; not tuned.
 \end{itemize}
 
 %=====================================================================
 \section{Code Sources and Attribution}
-\textbf{External code used without modification:} MetaDrive 0.4.3 (simulator, procedural road generation, \texttt{ScenarioEnv}), Stable-Baselines3 2.4.1 (PPO), PyTorch 2.5.1, Gymnasium 0.29.1, ScenarioNet (nuScenes and nuPlan converters), nuscenes-devkit, nuplan-devkit, and standard scientific Python packages. Datasets: nuScenes v1.0-mini and nuPlan v1.1 mini with maps, used under their research licences and not redistributed.
+\textbf{External code used without modification:} MetaDrive 0.4.3 (simulator, procedural road generation, \texttt{ScenarioEnv}), Stable-Baselines3 2.4.1 (PPO), PyTorch 2.5.1, Gymnasium 0.29.1, ScenarioNet (nuScenes and nuPlan converters), nuscenes-devkit, nuplan-devkit, and standard scientific Python packages. Datasets: nuScenes v1.0-mini and nuPlan v1.1 mini with maps, used under their research licenses and not redistributed.
 
 \textbf{Our contribution (all in the repository):} route geometry and its tests; the task wrapper, observation and reward; the pure-pursuit baseline and tuning script; the training script with validation-based checkpointing; the evaluation and statistics code; the layout split generator and validity checks; the ScenarioNet scenario environment, route validation and the large-scale evaluation scripts; and a macOS rendering fix applied from outside MetaDrive.
 
 \textbf{Prior work reused:} none from earlier projects of ours.
 
-\todo{Authors: add a statement on any AI-assistance used, as required by the course syllabus policy, and your individual role statements (submitted separately).}
+\textbf{AI assistance.} We used Claude Code (Anthropic, Claude Sonnet 5.5) throughout this project: to help write and debug the code (route geometry, environment, baseline, training, evaluation and ScenarioNet scripts), to run experiments on our own machine, to draft and edit this report, and to look up references. We reviewed the code, results and text, and checked the citations ourselves. All reported numbers come from runs we performed; the outputs are reproducible from the repository.
 
 %=====================================================================
 \section{Conclusion}
-A PPO policy trained for $2\times10^6$ steps on generated roads follows held-out routes as reliably as a tuned pure-pursuit controller and with lower mean lateral error, and it also completes every valid nuScenes-mini and nuPlan-mini scenario we replay. The honest summary is that the task is easy: completion saturates, the speed advantage is partly set by our reward and baseline settings, a one-point observation works at least as well as ten, and the transfer scenarios, while numerous, are not independent. The most useful extensions would be a harder task (higher speed, sharper curves, noise), a baseline re-tuned to the same speed limit, more seeds, and training on the nuPlan training split.
+A PPO policy trained for $2\times10^6$ steps on generated roads follows held-out routes as reliably as a tuned pure-pursuit controller and with lower mean lateral error, and it also completes every valid nuScenes-mini and nuPlan-mini scenario we replay. The honest summary is that the task is easy: completion saturates, the speed advantage is partly set by our reward and baseline settings, a one-point observation works comparably to ten (149/150 vs.\ 150/150 test successes, lower lateral error), and the transfer scenarios, while numerous, are not independent. The most useful extensions would be a harder task (higher speed, sharper curves, noise), a baseline re-tuned to the same speed limit, more seeds, and training on the nuPlan training split.
 
 \begin{thebibliography}{99}\small
 \bibitem{schulman2017ppo} J.~Schulman, F.~Wolski, P.~Dhariwal, A.~Radford, O.~Klimov. Proximal policy optimization algorithms. \emph{arXiv:1707.06347}, 2017.
 \bibitem{schulman2016gae} J.~Schulman, P.~Moritz, S.~Levine, M.~Jordan, P.~Abbeel. High-dimensional continuous control using generalized advantage estimation. \emph{ICLR}, 2016.
 \bibitem{raffin2021sb3} A.~Raffin, A.~Hill, A.~Gleave, A.~Kanervisto, M.~Ernestus, N.~Dormann. Stable-Baselines3: Reliable reinforcement learning implementations. \emph{JMLR}, 22(268):1--8, 2021.
-\bibitem{li2022metadrive} Q.~Li, Z.~Peng, L.~Feng, Q.~Zhang, Z.~Xue, B.~Zhou. MetaDrive: Composing diverse driving scenarios for generalizable reinforcement learning. \emph{IEEE Trans.\ Pattern Analysis and Machine Intelligence}, 45(3), 2023.
-\bibitem{li2023scenarionet} Q.~Li, Z.~Peng, L.~Feng, C.~Duan, W.~Mo, B.~Zhou. ScenarioNet: Open-source platform for large-scale traffic scenario simulation and modeling. \emph{NeurIPS Datasets and Benchmarks Track}, 2023.
+\bibitem{li2022metadrive} Q.~Li, Z.~Peng, L.~Feng, Q.~Zhang, Z.~Xue, B.~Zhou. MetaDrive: Composing diverse driving scenarios for generalizable reinforcement learning. \emph{IEEE Trans.\ Pattern Analysis and Machine Intelligence}, 2023. arXiv:2109.12674.
+\bibitem{li2023scenarionet} Q.~Li, Z.~Peng, L.~Feng, Z.~Liu, C.~Duan, W.~Mo, B.~Zhou. ScenarioNet: Open-source platform for large-scale traffic scenario simulation and modeling. \emph{NeurIPS Datasets and Benchmarks Track}, 2023.
 \bibitem{caesar2020nuscenes} H.~Caesar et al. nuScenes: A multimodal dataset for autonomous driving. \emph{CVPR}, 2020.
 \bibitem{caesar2021nuplan} H.~Caesar et al. nuPlan: A closed-loop ML-based planning benchmark for autonomous vehicles. \emph{arXiv:2106.11810}, 2021.
 \bibitem{dosovitskiy2017carla} A.~Dosovitskiy, G.~Ros, F.~Codevilla, A.~Lopez, V.~Koltun. CARLA: An open urban driving simulator. \emph{CoRL}, 2017.
 \bibitem{kendall2019day} A.~Kendall et al. Learning to drive in a day. \emph{ICRA}, 2019.
-\bibitem{kiran2022survey} B.~R.~Kiran et al. Deep reinforcement learning for autonomous driving: A survey. \emph{IEEE Trans.\ Intelligent Transportation Systems}, 23(6):4909--4926, 2022.
+\bibitem{kiran2022survey} B.~R.~Kiran, I.~Sobh, V.~Talpaert, P.~Mannion, A.~A.~Al Sallab, S.~Yogamani, P.~P\'erez. Deep reinforcement learning for autonomous driving: A survey. \emph{IEEE Trans.\ Intelligent Transportation Systems}, 23(6):4909--4926, 2022.
 \bibitem{coulter1992} R.~C.~Coulter. Implementation of the pure pursuit path tracking algorithm. Tech.\ Rep.\ CMU-RI-TR-92-01, Carnegie Mellon University, 1992.
 \bibitem{snider2009} J.~M.~Snider. Automatic steering methods for autonomous automobile path tracking. Tech.\ Rep.\ CMU-RI-TR-09-08, Carnegie Mellon University, 2009.
 \bibitem{paden2016survey} B.~Paden, M.~{\v C}\'ap, S.~Z.~Yong, D.~Yershov, E.~Frazzoli. A survey of motion planning and control techniques for self-driving urban vehicles. \emph{IEEE Trans.\ Intelligent Vehicles}, 1(1):33--55, 2016.

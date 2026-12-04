@@ -14,7 +14,7 @@ This is transfer between simulated scenario sources, not a real-world claim.
   (`--logs-per-city 2` gives the small balanced subset).
 - Whole run, resumable, meant to be run under `caffeinate -dims`: `scripts/run_nuplan_full.sh`; evaluation by
   `python scripts/pilot_scenarionet.py --db ~/data/nuplan_full_db --out outputs/nuplan_full --models checkpoints/ppo_s*/best_model.zip`
-- Same task contract as the core experiment and the nuScenes pilot: same observation, action space, termination
+- Same task contract as the core experiment and the nuScenes pilot: same PPO observation, action space, termination
   rules; no traffic or traffic lights. Reference route = the logged ego trajectory; the vehicle spawns on the logged
   pose, heading and speed.
 

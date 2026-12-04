@@ -85,7 +85,7 @@ generated roads only, so this is a zero-shot transfer test.
 | nuScenes mini (7 valid scenes) | 7/7 | 7/7 each |
 | nuPlan mini (1,788 valid scenarios) | 1788/1788, 0.029 m, 7.7 m/s | 1788/1788 each, 0.022-0.041 m, 9.6 m/s |
 
-Values are mean absolute lateral error and mean speed. Every controller saturates at 100% completion, so
+Values are mean absolute lateral error and mean speed. The baseline and the three PPO policies saturate at 100% completion, so
 the differences are speed and tracking error only, and PPO is rewarded up to 10 m/s versus the baseline's
 8 m/s target. Details and caveats: `docs/results.md`, `docs/nuscenes_pilot.md`, `docs/nuplan_pilot.md`.
 
@@ -93,7 +93,7 @@ the differences are speed and tracking error only, and PPO is rewarded up to 10 
 
 - **Observation (25 numbers):** speed, signed lateral error, heading error, and 10 ego-frame lookahead
   points spaced 3 m apart, all scaled by fixed constants (no learned normalization).
-- **Route projection:** monotone, windowed nearest-segment search, so the progress cannot jump backward or
+- **Route projection:** windowed nearest-segment search (5 segments back, 60 ahead), so the projection cannot jump
   to a different part of a looping route. Lateral error is positive to the left of the route direction.
 - **Reward:** progress, lateral, heading, time, overspeed and smoothness terms, plus +10 on success and -10
   for off-road or stalling.
@@ -119,6 +119,10 @@ but the task is easy and success saturates, so the main differences are speed an
 completion. PPO without lookahead points reached 98-100% success with even smaller lateral error here, so
 this setup does not show that lookahead is needed. Limitations: single lane-centre reference, no traffic,
 one baseline speed setting, three seeds.
+
+## AI assistance
+
+We used Claude Code (Anthropic, Claude Sonnet 5.5) throughout this project: to help write and debug the code (route geometry, environment, baseline, training, evaluation and ScenarioNet scripts), to run experiments on our own machine, to draft and edit the report, and to look up references. We reviewed the code, results and text, and checked the citations ourselves. All reported numbers come from runs we performed; the outputs are reproducible from the repository.
 
 ## Attribution
 
